@@ -33,7 +33,12 @@ export function Screen({
   return (
     <SafeAreaView edges={edges} style={{ flex: 1, backgroundColor: p.bg }}>
       {scroll ? (
-        <ScrollView contentContainerStyle={inner} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          contentContainerStyle={inner}
+          keyboardShouldPersistTaps="handled"
+          // Screens with a navigation header: let iOS keep content clear of it.
+          contentInsetAdjustmentBehavior={edges.includes('top') ? 'never' : 'automatic'}
+        >
           {children}
         </ScrollView>
       ) : (

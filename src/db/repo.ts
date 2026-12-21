@@ -280,8 +280,18 @@ export async function setTaskDone(id: string, done: boolean) {
   );
 }
 
+/** Moves a task due today (or overdue) to tomorrow. A reminder keeps its time of day and moves too. */
 export async function snoozeTaskToTomorrow(id: string) {
-  await updateTask(id, { due_date: toLocalDate(addDays(new Date(), 1)) });
+  const task = await getTask(id);
+  if (!task) return;
+  const tomorrow = addDays(new Date(), 1);
+  let remind_at = task.remind_at;
+  if (remind_at) {
+    const r = new Date(remind_at);
+    const moved = new Date(tomorrow.getFullYear(), tomorrow.getMonth(), tomorrow.getDate(), r.getHours(), r.getMinutes());
+    remind_at = moved.toISOString();
+  }
+  await updateTask(id, { due_date: toLocalDate(tomorrow), remind_at });
 }
 
 // ---------- ideas ----------

@@ -54,7 +54,17 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <ThemeProvider value={theme}>
         <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-        <Stack screenOptions={{ headerTintColor: p.accent, headerTitleStyle: { color: p.text }, headerShadowVisible: false }}>
+        <Stack
+          screenOptions={{
+            headerTintColor: p.accent,
+            headerTitleStyle: { color: p.text },
+            headerShadowVisible: false,
+            // A solid header, so a page never starts hidden underneath it.
+            headerTransparent: false,
+            headerStyle: { backgroundColor: p.bg },
+            contentStyle: { backgroundColor: p.bg },
+          }}
+        >
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false }} />
           <Stack.Screen name="unsorted" options={{ title: 'Unsorted' }} />

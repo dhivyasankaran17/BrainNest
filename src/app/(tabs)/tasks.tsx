@@ -30,8 +30,9 @@ function TaskRow({ t, onChanged }: { t: repo.Task; onChanged: () => void }) {
           </Small>
         ) : null}
       </Pressable>
-      {!t.done && t.due_date !== toLocalDate(new Date(Date.now() + 864e5)) ? (
-        <Button title="Tomorrow" kind="ghost" small onPress={() => void repo.snoozeTaskToTomorrow(t.id).then(onChanged)} accessibilityLabel={`Snooze ${t.title} to tomorrow`} />
+      {/* Snooze only makes sense for something due now: it moves the task to tomorrow. */}
+      {!t.done && t.due_date != null && t.due_date <= today ? (
+        <Button title="Snooze" kind="secondary" small onPress={() => void repo.snoozeTaskToTomorrow(t.id).then(onChanged)} accessibilityLabel={`Move ${t.title} to tomorrow`} />
       ) : null}
     </Row>
   );
