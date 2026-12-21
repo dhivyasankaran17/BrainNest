@@ -64,7 +64,7 @@ describe('dictation without full stops', () => {
     assert.equal(rest.length, 0);
     assert.equal(c!.type, 'checklist_items');
     assert.equal(c!.list_name, 'Groceries');
-    assert.deepEqual(c!.checklist_items, ['bread', 'butter']);
+    assert.deepEqual(c!.checklist_items, ['Bread', 'Butter']);
   });
 
   it('does not split "a good idea" out of a diary sentence', () => {
@@ -94,5 +94,38 @@ describe('readFeelings', () => {
     const calm = readFeelings('A calm evening');
     assert.equal(calm.mood, 7);
     assert.equal(calm.emotional, false);
+  });
+});
+
+describe('shopping goes to the Groceries list', () => {
+  const list = (t: string) => {
+    const items = ruleSort(t, NOW);
+    assert.equal(items.length, 1, JSON.stringify(items));
+    assert.equal(items[0]!.type, 'checklist_items');
+    assert.equal(items[0]!.list_name, 'Groceries');
+    return items[0]!.checklist_items;
+  };
+  it('"I need to buy" with and without commas', () => {
+    assert.deepEqual(list('I need to buy milk eggs and spinach'), ['Milk', 'Eggs', 'Spinach']);
+    assert.deepEqual(list('I need to buy milk, eggs and spinach tomorrow'), ['Milk', 'Eggs', 'Spinach']);
+  });
+  it('"pick up", "we are out of", "from the store"', () => {
+    assert.deepEqual(list('pick up bread and peanut butter from the store'), ['Bread', 'Peanut butter']);
+    assert.deepEqual(list("we're out of rice"), ['Rice']);
+  });
+  it('a one-off purchase stays a task', () => {
+    const [t] = ruleSort('I need to buy a birthday gift for mum', NOW);
+    assert.equal(t!.type, 'task');
+  });
+  it('shopping mixed into a brain dump', () => {
+    const items = ruleSort("I'm so tired today I need to buy milk eggs and spinach and I have to call the plumber tomorrow", NOW);
+    assert.deepEqual(types(items), ['checklist_items', 'diary', 'task']);
+  });
+});
+
+describe("regrets with should've", () => {
+  it('is diary, never a task', () => {
+    assert.deepEqual(types(ruleSort("I should've called yesterday I feel guilty", NOW)), ['diary']);
+    assert.deepEqual(types(ruleSort('I should\u2019ve called her. I feel guilty.', NOW)), ['diary']);
   });
 });

@@ -28,6 +28,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="diary" options={{ title: 'Diary', tabBarIcon: ({ color }) => <Glyph g="✎" color={color} /> }} />
       <Tabs.Screen name="tasks" options={{ title: 'Tasks', tabBarIcon: ({ color }) => <Glyph g="✓" color={color} /> }} />
       <Tabs.Screen name="ideas" options={{ title: 'Ideas', tabBarIcon: ({ color }) => <Glyph g="✦" color={color} /> }} />
+      <Tabs.Screen name="lists" options={{ title: 'Lists', tabBarIcon: ({ color }) => <Glyph g="☰" color={color} /> }} />
       <Tabs.Screen name="settings" options={{ title: 'Settings', tabBarIcon: ({ color }) => <Glyph g="⚙︎" color={color} /> }} />
     </Tabs>
   );

@@ -176,11 +176,61 @@ function atTime(localDate: string, h: number, m: number): string {
   return d.toISOString();
 }
 
+// Everyday groceries and household supplies. Used to recognise shopping that
+// belongs on the Groceries list rather than as a task.
+const GROCERIES = new Set(
+  (
+    'milk eggs egg bread butter cheese yogurt yoghurt curd rice flour atta dal lentils sugar salt pepper oil ghee tea ' +
+    'coffee spinach onions onion tomatoes tomato potatoes potato garlic ginger carrots carrot apples apple bananas ' +
+    'banana oranges orange grapes berries strawberries fruit fruits vegetables veggies chicken fish meat mutton prawns ' +
+    'cereal oats pasta noodles juice water chips biscuits cookies snacks cream paneer tofu coriander cilantro chillies ' +
+    'chilies lemons lemon limes lettuce cucumber cucumbers peppers capsicum beans peas corn honey jam ketchup sauce ' +
+    'soap shampoo conditioner toothpaste detergent tissues diapers nappies wipes groceries bread sandwich buns ' +
+    'avocado avocados mushrooms broccoli cauliflower cabbage okra eggplant brinjal mango mangoes watermelon ' +
+    'nuts almonds cashews raisins dates chocolate icecream ice-cream foil bin-bags batteries toilet paper'
+  ).split(/\s+/),
+);
+
+const isGrocery = (item: string) =>
+  item
+    .toLowerCase()
+    .split(/\s+/)
+    .some((w) => GROCERIES.has(w.replace(/[^\w-]/g, '')));
+
 function splitList(s: string): string[] {
-  return s
-    .split(/,|\band\b|&/i)
-    .map((x) => x.trim().replace(/^(some|a|an|the|more)\s+/i, ''))
+  const parts = s
+    .split(/,|\band\b|&|\bplus\b/i)
+    .map((x) => x.trim().replace(/^(?:some|a|an|the|more|a\s+few|a\s+bit\s+of|a\s+packet\s+of)\s+/i, ''))
     .filter(Boolean);
+  // Dictation often drops commas: "milk eggs and spinach". If every word of a
+  // chunk is a grocery, it is several items; otherwise ("peanut butter") one.
+  return parts.flatMap((p) => {
+    const w = p.split(/\s+/);
+    return w.length > 1 && w.every((x) => GROCERIES.has(x.toLowerCase())) ? w : [p];
+  });
+}
+
+/**
+ * "I need to buy milk eggs and spinach", "pick up bread", "we're out of milk":
+ * groceries go on the Groceries list. Returns null when it is not shopping for
+ * groceries ("buy a gift for mum" stays a task).
+ */
+function groceryItems(clause: string, dateMatch: string | null): string[] | null {
+  let t = clause;
+  if (dateMatch) t = t.replace(new RegExp(`\\s*(?:on\\s+|by\\s+)?${escapeRe(dateMatch)}`, 'i'), '');
+  const m =
+    t.match(/\b(?:buy|get|grab|pick\s+up|order|purchase)\s+(?:some\s+|more\s+)?(.+)$/i) ??
+    t.match(/\b(?:we(?:'re|\s+are)\s+out\s+of|(?:we|i)\s+ran\s+out\s+of|running\s+(?:low|out)\s+(?:on|of)|we\s+need)\s+(?:some\s+|more\s+)?(.+)$/i);
+  if (!m) return null;
+  const object = m[1]!
+    .replace(/\s+(?:from|at)\s+(?:the\s+)?(?:store|shop|supermarket|market|costco|walmart|target|tesco|aldi|lidl|trader joe's)\b.*$/i, '')
+    .replace(/\s+(?:today|tonight|this\s+week|later)$/i, '')
+    .replace(/[.!?]+$/, '');
+  if (/\bfor\s+(?:my\s+|the\s+)?\w+/i.test(object) && !/\bfor\s+(?:dinner|lunch|breakfast|the\s+week|the\s+house|home)\b/i.test(object)) {
+    return null; // "buy a gift for mum"
+  }
+  const items = splitList(object);
+  return items.length > 0 && items.every(isGrocery) ? items : null;
 }
 
 const INTENT_RE = new RegExp(`\\b(?:${INTENT})`, 'i');
@@ -191,7 +241,8 @@ const IMPERATIVE_RE =
 // "I had a meeting", "went to the appointment": already happened.
 const PAST_RE = /\b(?:had|was|were|went|attended|did|finished|got\s+back)\b/i;
 // "I should have…" is a regret, not a to-do.
-const REGRET_RE = /\bshould\s+(?:have|'ve)\b/i;
+const REGRET_RE = /\bshould(?:\s+have|'ve|\s+'ve)\b/i;
+const IMPERATIVE_BUY_RE = /^(?:please\s+)?(?:buy|get|grab|pick\s+up|order)\b/i;
 const PRONOUN_RE = /\b(?:that|it|this|them|those)\b/i;
 
 export function ruleSort(text: string, now: Date = new Date()): SortedItem[] {
@@ -217,7 +268,7 @@ export function ruleSort(text: string, now: Date = new Date()): SortedItem[] {
         ...blank('checklist_items'),
         title: name,
         list_name: /^(?:grocer|shopping|food)/i.test(name) ? 'Groceries' : name,
-        checklist_items: splitList(list[1]!),
+        checklist_items: splitList(list[1]!).map(capitalize),
         confidence: 0.8,
       });
       continue;
@@ -264,6 +315,21 @@ export function ruleSort(text: string, now: Date = new Date()): SortedItem[] {
         confidence: 0.7,
       });
       continue;
+    }
+
+    // Shopping for groceries goes on the Groceries list, not into Tasks.
+    if (hasIntent || IMPERATIVE_BUY_RE.test(clause) || /\b(?:out\s+of|ran\s+out|running\s+(?:low|out)|we\s+need)\b/i.test(clause)) {
+      const groceries = groceryItems(intentAt > 0 ? clause.slice(intentAt) : clause, date?.match ?? null);
+      if (groceries) {
+        items.push({
+          ...blank('checklist_items'),
+          title: 'Groceries',
+          list_name: 'Groceries',
+          checklist_items: groceries.map(capitalize),
+          confidence: 0.75,
+        });
+        continue;
+      }
     }
 
     // Only an actual intention is a task. "I have set up an email and

@@ -77,7 +77,7 @@ export default function SettingsTab() {
       <Card>
         <Body style={{ fontWeight: '600' }}>About</Body>
         <Small>BrainNest {Constants.expoConfig?.version ?? ''} · early test version</Small>
-        <Small>No ads, no analytics, no tracking. Reminders, calendar, lists, voice button, backups and more arrive in the next updates.</Small>
+        <Small>No ads, no analytics, no tracking. Reminders, calendar, the voice button, backups and more arrive in the next updates.</Small>
         <Divider />
         <Button title="Erase all data on this phone" kind="danger" small onPress={erase} style={{ alignSelf: 'flex-start' }} />
       </Card>

@@ -433,6 +433,54 @@ export async function countLiveChecklistItems(checklist_id: string): Promise<num
   return r?.n ?? 0;
 }
 
+export type ChecklistWithItems = { list: Checklist; items: ChecklistItem[] };
+
+/** All lists with their items. Groceries first, then oldest list first. Unticked items before ticked. */
+export async function listChecklistsWithItems(): Promise<ChecklistWithItems[]> {
+  const db = await getDb();
+  const lists = await db.getAllAsync<Checklist>(
+    "SELECT * FROM checklists WHERE deleted_at IS NULL ORDER BY CASE WHEN lower(name) = 'groceries' THEN 0 ELSE 1 END, created_at ASC",
+  );
+  const rows = await db.getAllAsync<Row>(
+    'SELECT * FROM checklist_items WHERE deleted_at IS NULL ORDER BY done ASC, created_at ASC',
+  );
+  const items = rows.map(toItem);
+  return lists.map((list) => ({ list, items: items.filter((i) => i.checklist_id === list.id) }));
+}
+
+export async function setChecklistItemDone(id: string, done: boolean) {
+  const db = await getDb();
+  await db.runAsync('UPDATE checklist_items SET done = ?, updated_at = ? WHERE id = ?', done ? 1 : 0, nowIso(), id);
+}
+
+/** Removes ticked items from a list (soft delete, like every other delete). */
+export async function clearCompletedItems(checklist_id: string) {
+  const db = await getDb();
+  const now = nowIso();
+  await db.runAsync(
+    'UPDATE checklist_items SET deleted_at = ?, updated_at = ? WHERE checklist_id = ? AND done = 1 AND deleted_at IS NULL',
+    now, now, checklist_id,
+  );
+}
+
+export async function renameChecklist(id: string, name: string) {
+  const db = await getDb();
+  await db.runAsync('UPDATE checklists SET name = ?, updated_at = ? WHERE id = ?', name.trim(), nowIso(), id);
+}
+
+/** Deletes a list and everything on it (soft delete). */
+export async function deleteChecklist(id: string) {
+  const db = await getDb();
+  const now = nowIso();
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      'UPDATE checklist_items SET deleted_at = ?, updated_at = ? WHERE checklist_id = ? AND deleted_at IS NULL',
+      now, now, id,
+    );
+    await db.runAsync('UPDATE checklists SET deleted_at = ?, updated_at = ? WHERE id = ?', now, now, id);
+  });
+}
+
 // ---------- pending (low-confidence) items ----------
 
 export async function createPending(capture_id: string, item: SortedItem) {

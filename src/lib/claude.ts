@@ -28,7 +28,7 @@ Item types:
 - reminder: use only when they ask to be reminded of something that is not itself a task. If they say "remind me to <do something> on <day>", make a TASK with due_date that day and remind_at at 09:00 that morning (unless they give a time).
 - idea: a thought for the future, a project, a gift idea, something to explore.
 - event: something happening at a specific time, often with someone (meeting, appointment, dinner). Set "start_at"; if no end is given set "end_at" one hour later; set "remind_at" one hour before "start_at".
-- checklist_items: things to add to a named list. Put the list name in "list_name" (use "Groceries" for grocery/shopping-for-food lists) and each thing as its own string in "checklist_items" (e.g. ["Milk", "Eggs", "Spinach"]). Do not create a task for these.
+- checklist_items: things to add to a named list. Everyday groceries and household supplies to buy ("I need to buy milk eggs and spinach", "we're out of bread") go on the "Groceries" list as checklist_items, not as a task; a one-off purchase that needs thought ("buy a birthday gift for mum") is a task. Put the list name in "list_name" (use "Groceries" for grocery/shopping-for-food lists) and each thing as its own string in "checklist_items" (e.g. ["Milk", "Eggs", "Spinach"]). Do not create a task for these.
 
 Rules:
 - The text is often voice dictation: full stops may be missing or in the wrong place, and words may run together. Split by meaning, not by punctuation.

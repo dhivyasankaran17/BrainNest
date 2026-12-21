@@ -7,15 +7,16 @@ A private, voice-first journal and life organizer. Speak or type one brain dump;
 | Built in Phase 1 | Coming later |
 | --- | --- |
 | Onboarding with the privacy mode choice (local-only works; encrypted sync shown as "coming soon") | 1b: in-app mic button (needs a development build) |
-| One capture box on Today. Text, or your keyboard's dictation mic | 2: Calendar and Lists tabs, phone-calendar sync, reminder notifications, location |
+| One capture box on Today. Text, or your keyboard's dictation mic | 2: Calendar tab, phone-calendar sync, reminder notifications, location |
 | AI sorting with Claude (your own key), a "Sorted" review card with Edit and Undo | 3: morning check-in, weekly summary, mood trends, search everywhere, Face ID, export and import, backup setting |
 | Unsorted queue: offline, no key, or low-confidence items wait here | 4: end-to-end encrypted sync (only when you ask for it) |
 | Diary with a 1–10 mood scale, search, typed place label | |
 | Tasks: overdue first, tap to complete, snooze to tomorrow, quick add | |
 | Ideas vault with tags, search, and "Make task" | |
+| Lists tab (Groceries and any list you create): tick, add, clear ticked | |
 | On-device keyword rules as a no-AI fallback | |
 
-Events and list items you dictate are already saved (events show on Today under "Coming up"). Their own tabs arrive in Phase 2.
+Events you dictate are already saved and show on Today under "Coming up". The Calendar tab arrives in Phase 2. Grocery shopping you mention ("I need to buy milk, eggs and spinach") goes to the Groceries list in the Lists tab.
 
 ---
 
@@ -43,6 +44,23 @@ You need a computer (Mac or Windows) and your iPhone, ideally on the same Wi-Fi.
    ```
 4. A QR code appears in the terminal. Open the iPhone **Camera**, point it at the QR code, and tap the "Open in Expo Go" banner.
 5. If the phone can't connect (different networks, office Wi-Fi), stop the server with Ctrl+C and run `npx expo start --tunnel` instead.
+
+### Getting updates
+
+When there is a new version, stop the server (Ctrl+C) and run these in the BrainNest folder. `git stash` sets aside the small change `npm install` makes to `package-lock.json`, which would otherwise block the update.
+```bash
+git stash
+```
+```bash
+git pull
+```
+```bash
+npm install
+```
+```bash
+npx expo start
+```
+Then check **Settings → About** on the phone: the version number should match the one in `app.json`. If it doesn't, shake the phone in Expo Go and tap **Reload**.
 
 If Expo Go says the project's SDK version is not supported, update Expo Go from the App Store. This project uses Expo SDK 58.
 
@@ -74,7 +92,7 @@ No analytics, no ads, no tracking SDKs, no crash reporting.
 3. Tap **Undo** on one item. It's crossed out and gone from its tab. Tap **Edit** on another, change it, and Save.
 4. **Example 2:** *"Remind me to pay the electricity bill on Friday"* → task due Friday with a 9 AM reminder time. (The notification itself arrives in Phase 2.)
 5. **Example 3:** *"Meeting with my uncle next Tuesday at 6pm about SpeakApp"* → an event (shown under "Coming up" on Today) with a reminder 1 hour before.
-6. **Example 4:** *"Add milk, eggs and spinach to the grocery list"* → three items on Groceries.
+6. **Example 4:** *"Add milk, eggs and spinach to the grocery list"* (or *"I need to buy milk eggs and spinach"*) → three items on Groceries in the **Lists** tab.
 7. **Offline:** turn on Airplane Mode and save a capture. It says it's waiting in Unsorted. Turn Airplane Mode off and reopen the app; it sorts on its own (or tap **Sort with AI** in Unsorted).
 8. **Diary:** open an entry, tap a mood face, add a place, Save. Try search.
 9. **Tasks:** tick one done, tap **Tomorrow** to snooze one, quick-add one.

@@ -105,7 +105,7 @@ describe('ruleSort (on-device fallback) handles the four spec examples', () => {
     const [c] = ruleSort('Add milk, eggs and spinach to the grocery list', NOW);
     assert.equal(c!.type, 'checklist_items');
     assert.equal(c!.list_name, 'Groceries');
-    assert.deepEqual(c!.checklist_items, ['milk', 'eggs', 'spinach']);
+    assert.deepEqual(c!.checklist_items, ['Milk', 'Eggs', 'Spinach']);
   });
 });
 
