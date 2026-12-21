@@ -1,5 +1,8 @@
 import { create } from 'zustand';
 import * as repo from '../db/repo';
+import { loadHealthPrefs, saveHealthPrefs } from '../db/healthRepo';
+import type { GapPrompt } from '../health/gapPrompts';
+import { DEFAULT_PREFS, type HealthPrefs } from '../health/prefs';
 import { getApiKey } from '../lib/secrets';
 import type { CreatedRef, SortingMode } from '../lib/sorter';
 
@@ -28,8 +31,13 @@ type State = {
   /** Bumped after any write so screens know to reload. */
   version: number;
   review: Review | null;
+  health: HealthPrefs;
+  /** Follow-up questions shown after a capture (max three). */
+  prompts: GapPrompt[];
 
   load: () => Promise<void>;
+  updateHealth: (p: Partial<HealthPrefs>) => Promise<void>;
+  setPrompts: (p: GapPrompt[]) => void;
   updateSettings: (p: Partial<Settings>) => Promise<void>;
   refreshApiKey: () => Promise<void>;
   bump: () => void;
@@ -54,6 +62,8 @@ export const useApp = create<State>((set, get) => ({
   hasApiKey: false,
   version: 0,
   review: null,
+  health: DEFAULT_PREFS,
+  prompts: [],
 
   load: async () => {
     try {
@@ -64,7 +74,8 @@ export const useApp = create<State>((set, get) => ({
       } catch {
         hasApiKey = false;
       }
-      set({ settings: fromRaw(raw), hasApiKey, ready: true, loadError: null });
+      const health = await loadHealthPrefs();
+      set({ settings: fromRaw(raw), hasApiKey, health, ready: true, loadError: null });
     } catch (e) {
       set({ ready: true, loadError: (e as Error)?.message ?? String(e) });
     }
@@ -81,6 +92,12 @@ export const useApp = create<State>((set, get) => ({
   refreshApiKey: async () => {
     set({ hasApiKey: !!(await getApiKey().catch(() => null)) });
   },
+
+  updateHealth: async (p) => {
+    await saveHealthPrefs(p);
+    set((s) => ({ health: { ...s.health, ...p } }));
+  },
+  setPrompts: (prompts) => set({ prompts }),
 
   bump: () => set((s) => ({ version: s.version + 1 })),
   setReview: (review) => set({ review }),

@@ -13,10 +13,12 @@ export type TableName =
   | 'events'
   | 'checklists'
   | 'checklist_items'
-  | 'pending_items';
+  | 'pending_items'
+  | 'health_signals';
 
 const TABLES: TableName[] = [
   'captures', 'diary_entries', 'tasks', 'ideas', 'events', 'checklists', 'checklist_items', 'pending_items',
+  'health_signals',
 ];
 function assertTable(t: string): asserts t is TableName {
   if (!TABLES.includes(t as TableName)) throw new Error(`Unknown table ${t}`);
@@ -551,7 +553,7 @@ export async function setSetting(key: string, value: string) {
 export async function eraseAllData() {
   const db = await getDb();
   await db.withTransactionAsync(async () => {
-    for (const t of [...TABLES, 'weekly_summaries', 'settings']) {
+    for (const t of [...TABLES, 'weekly_summaries', 'settings', 'health_settings']) {
       await db.runAsync(`DELETE FROM ${t}`);
     }
   });

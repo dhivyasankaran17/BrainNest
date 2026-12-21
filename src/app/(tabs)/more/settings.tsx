@@ -2,11 +2,13 @@ import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import React from 'react';
 import { Alert, Text, View } from 'react-native';
-import { Body, Button, Card, Divider, Screen, Small, Title } from '../../components/ui';
-import * as repo from '../../db/repo';
-import { deleteApiKey } from '../../lib/secrets';
-import { useApp } from '../../store/appStore';
-import { space, usePalette } from '../../theme';
+import { Body, Button, Card, Divider, Screen, Small } from '../../../components/ui';
+import * as repo from '../../../db/repo';
+import { deleteApiKey } from '../../../lib/secrets';
+import { rescheduleCheckins } from '../../../health/checkins';
+import { GOAL_LABEL } from '../../../health/metrics';
+import { useApp } from '../../../store/appStore';
+import { space, usePalette } from '../../../theme';
 
 function NavRow({ title, value, onPress }: { title: string; value?: string; onPress: () => void }) {
   const p = usePalette();
@@ -24,6 +26,7 @@ function NavRow({ title, value, onPress }: { title: string; value?: string; onPr
 export default function SettingsTab() {
   const settings = useApp((s) => s.settings);
   const hasApiKey = useApp((s) => s.hasApiKey);
+  const health = useApp((s) => s.health);
   const load = useApp((s) => s.load);
   const setReview = useApp((s) => s.setReview);
   const bump = useApp((s) => s.bump);
@@ -34,7 +37,7 @@ export default function SettingsTab() {
   const erase = () => {
     Alert.alert(
       'Erase everything on this phone?',
-      'Your diary, tasks, ideas, events, lists, settings and saved API key will be permanently deleted. This cannot be undone.',
+      'Your diary, tasks, ideas, events, lists, health notes, settings and saved API key will be permanently deleted. This cannot be undone.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -52,6 +55,7 @@ export default function SettingsTab() {
                     await deleteApiKey().catch(() => undefined);
                     setReview(null);
                     await load();
+                    await rescheduleCheckins(); // cancels all check-in notifications
                     bump();
                     router.replace('/onboarding');
                   })(),
@@ -63,8 +67,7 @@ export default function SettingsTab() {
   };
 
   return (
-    <Screen>
-      <Title>Settings</Title>
+    <Screen edges={[]}>
       <View style={{ gap: space.sm }}>
         <NavRow
           title="Your data & privacy"
@@ -72,12 +75,17 @@ export default function SettingsTab() {
           onPress={() => router.push('/settings/privacy')}
         />
         <NavRow title="AI sorting & API key" value={sortingLabel} onPress={() => router.push('/settings/ai')} />
+        <NavRow
+          title="Health tracking & check-ins"
+          value={health.setupDone ? (health.primaryGoal ? GOAL_LABEL[health.primaryGoal] : 'On') : 'Not set up'}
+          onPress={() => router.push('/settings/health')}
+        />
       </View>
 
       <Card>
         <Body style={{ fontWeight: '600' }}>About</Body>
         <Small>BrainNest {Constants.expoConfig?.version ?? ''} · early test version</Small>
-        <Small>No ads, no analytics, no tracking. Reminders, calendar, the voice button, backups and more arrive in the next updates.</Small>
+        <Small>No ads, no analytics, no tracking. Calendar, reminders, search, Face ID, export and backups arrive in the next updates.</Small>
         <Divider />
         <Button title="Erase all data on this phone" kind="danger" small onPress={erase} style={{ alignSelf: 'flex-start' }} />
       </Card>

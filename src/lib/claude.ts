@@ -3,7 +3,7 @@
 // own API key. No developer server sits in between.
 import { AI_TIMEOUT_MS, ANTHROPIC_API_URL, ANTHROPIC_API_VERSION, CLAUDE_MODEL } from '../config.ts';
 import { timezoneName, toLocalIsoWithOffset } from './dates.ts';
-import { parseSortReply, SORT_JSON_SCHEMA, type SortedItem } from './sortSchema.ts';
+import { parseSortReply, SORT_JSON_SCHEMA, type SortReply } from './sortSchema.ts';
 
 export type AiErrorKind = 'offline' | 'timeout' | 'auth' | 'rate_limit' | 'server' | 'bad_reply' | 'refused';
 
@@ -20,7 +20,7 @@ export class AiError extends Error {
 }
 
 const SYSTEM_PROMPT = `You sort a person's spoken or typed brain dump for their private journal app.
-Split it into items and return JSON only, matching the provided schema.
+Split it into items and health signals and return JSON only, matching the provided schema.
 
 Item types:
 - diary: feelings, reflections, what happened. Keep the person's own words in "body". Set "mood" 1-10 (your best read of their emotional state; 1 = very low, 10 = wonderful) and "emotional" true if they sound sad, stressed, anxious, overwhelmed, or very joyful. Combine all reflective sentences of one dump into a single diary item.
@@ -29,6 +29,14 @@ Item types:
 - idea: a thought for the future, a project, a gift idea, something to explore.
 - event: something happening at a specific time, often with someone (meeting, appointment, dinner). Set "start_at"; if no end is given set "end_at" one hour later; set "remind_at" one hour before "start_at".
 - checklist_items: things to add to a named list. Everyday groceries and household supplies to buy ("I need to buy milk eggs and spinach", "we're out of bread") go on the "Groceries" list as checklist_items, not as a task; a one-off purchase that needs thought ("buy a birthday gift for mum") is a task. Put the list name in "list_name" (use "Groceries" for grocery/shopping-for-food lists) and each thing as its own string in "checklist_items" (e.g. ["Milk", "Eggs", "Spinach"]). Do not create a task for these.
+
+Health signals (the "health_signals" list). Also record wellness facts the person actually said, as separate signals, IN ADDITION to the items above (the diary entry still keeps their words):
+- metrics: sleep_start / sleep_end (bed and wake times; occurred_at is the time), sleep_hours, sleep_quality, rested, energy, stress, focus, day_rating (all 1-5 in value_number), water_ml (value_number in ml; a glass is GLASS_ML ml, a bottle BOTTLE_ML ml), caffeine (value_text = drink, value_number = how many), alcohol (value_number = drinks), meal (value_text = breakfast/lunch/dinner/snack, tags = foods, or tags ["skipped"]), last_meal_at, exercise (value_text = type, value_number = minutes, intensity 1-10 only if said), steps, sunlight_minutes, nap_minutes, meditation_minutes, symptom (value_text = a short tag like "headache"), screen_before_bed_minutes, medication_taken (value_text = name only, never a dose), weight_kg, energy_crash, social, cycle.
+- occurred_at: resolve "after lunch", "around 8", "last night", "for breakfast" against the capture time given. Use null when no time is implied (the capture time is then used). Never invent a time for bed or wake.
+- Only what was actually said. Unknowns stay null; never guess amounts. Things planned for the future ("I need to go for a run") are tasks, not signals.
+- Inferred feelings are low-confidence signals, not facts: "feeling tired" is energy 2 with confidence about 0.5; "stressed about work" is stress 4, value_text "work", confidence about 0.5. Something stated plainly ("energy 2 out of 5", "slept 6 hours", "woke at 6:30") has confidence 0.9.
+- Mood is NOT a health signal: it stays on the diary item (1-10).
+- This is wellness journaling, not medical advice: do not interpret symptoms.
 
 Rules:
 - The text is often voice dictation: full stops may be missing or in the wrong place, and words may run together. Split by meaning, not by punctuation.
@@ -50,7 +58,7 @@ type ApiReply = {
 
 function userMessage(text: string, now: Date): string {
   return (
-    `Current local date/time: ${toLocalIsoWithOffset(now)} (${now.toLocaleDateString('en-US', { weekday: 'long' })})\n` +
+    `Capture time (local date/time when this was said): ${toLocalIsoWithOffset(now)} (${now.toLocaleDateString('en-US', { weekday: 'long' })})\n` +
     `Timezone: ${timezoneName()}\n\n` +
     `Brain dump:\n"""\n${text}\n"""`
   );
@@ -86,11 +94,18 @@ function errorFor(status: number, reply: ApiReply | null): AiError {
   return new AiError(`Anthropic rejected the request: ${msg}`, 'bad_reply');
 }
 
-export async function sortWithClaude(apiKey: string, text: string, now: Date = new Date()): Promise<SortedItem[]> {
+export type SortSizes = { glassMl: number; bottleMl: number };
+
+export async function sortWithClaude(
+  apiKey: string,
+  text: string,
+  now: Date = new Date(),
+  sizes: SortSizes = { glassMl: 250, bottleMl: 500 },
+): Promise<SortReply> {
   const base = {
     model: CLAUDE_MODEL,
     max_tokens: 8000,
-    system: SYSTEM_PROMPT,
+    system: SYSTEM_PROMPT.replace('GLASS_ML', String(sizes.glassMl)).replace('BOTTLE_ML', String(sizes.bottleMl)),
     output_config: { effort: 'low' },
     messages: [{ role: 'user', content: userMessage(text, now) }],
   };
@@ -115,7 +130,7 @@ export async function sortWithClaude(apiKey: string, text: string, now: Date = n
     .map((b) => b.text)
     .join('');
   try {
-    return parseSortReply(textOut);
+    return parseSortReply(textOut, now);
   } catch (e) {
     throw new AiError(`Could not read Claude's reply (${(e as Error).message}).`, 'bad_reply');
   }

@@ -3,12 +3,15 @@ import React, { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Text, View } from 'react-native';
 import { ApiKeyForm } from '../components/ApiKeyForm';
 import { AiExplainer, KeyHowTo, LOCAL_TEXT, LOCAL_TITLE, ModeCard, SYNC_TEXT, SYNC_TITLE } from '../components/PrivacyCopy';
-import { Body, Button, Card, Screen, Small, Title } from '../components/ui';
+import { CheckinForm, GoalPicker, HEALTH_PRIVACY, ModuleForm, RoutineForm, type HealthDraft } from '../components/HealthSetup';
+import { Body, Button, Card, Screen, SectionTitle, Small, Title } from '../components/ui';
+import { askForNotifications, rescheduleCheckins } from '../health/checkins';
+import { DEFAULT_PREFS } from '../health/prefs';
 import type { SortingMode } from '../lib/sorter';
 import { useApp } from '../store/appStore';
 import { space, usePalette } from '../theme';
 
-type Step = 'welcome' | 'mode' | 'ai' | 'done';
+type Step = 'welcome' | 'mode' | 'ai' | 'goal' | 'health' | 'done';
 
 export default function Onboarding() {
   const p = usePalette();
@@ -16,9 +19,29 @@ export default function Onboarding() {
   const hasApiKey = useApp((s) => s.hasApiKey);
   const [step, setStep] = useState<Step>('welcome');
   const [sorting, setSorting] = useState<SortingMode>('ai');
+  const updateHealth = useApp((s) => s.updateHealth);
+  const [draft, setDraft] = useState<HealthDraft>(DEFAULT_PREFS);
+  const [notifNote, setNotifNote] = useState<string | null>(null);
+  const change = (p: Partial<HealthDraft>) => setDraft((d) => ({ ...d, ...p }));
+
+  const saveHealth = async (useDraft: boolean) => {
+    const chosen = useDraft ? draft : { ...DEFAULT_PREFS, primaryGoal: draft.primaryGoal, secondaryGoal: draft.secondaryGoal, modules: draft.modules };
+    const { skipCounts: _s, skippedToday: _t, ...rest } = chosen;
+    await updateHealth({ ...rest, setupDone: true });
+    if (chosen.morningOn || chosen.eveningOn || chosen.middayOn) {
+      const ok = await askForNotifications();
+      setNotifNote(
+        ok
+          ? null
+          : 'Notifications are off, so check-ins will wait for you on the Today screen. You can allow them later in iPhone Settings → BrainNest.',
+      );
+    }
+    setStep('done');
+  };
 
   const finish = async () => {
     await updateSettings({ onboarded: true, dataMode: 'local', sortingMode: sorting });
+    void rescheduleCheckins();
     router.replace('/');
   };
 
@@ -66,7 +89,7 @@ export default function Onboarding() {
               kind={hasApiKey ? 'primary' : 'secondary'}
               onPress={() => {
                 setSorting('ai');
-                setStep('done');
+                setStep('goal');
               }}
             />
             <Button
@@ -74,9 +97,48 @@ export default function Onboarding() {
               kind="ghost"
               onPress={() => {
                 setSorting('rules');
-                setStep('done');
+                setStep('goal');
               }}
             />
+          </>
+        ) : null}
+
+        {step === 'goal' ? (
+          <>
+            <Title subtitle="Your choice. It decides what BrainNest asks about and what it shows first. Change it anytime in Settings.">
+              What do you most want to understand or improve?
+            </Title>
+            <GoalPicker draft={draft} onChange={change} />
+            <Button title="Continue" onPress={() => setStep('health')} disabled={!draft.primaryGoal} />
+            <Button
+              title="Skip — keep it light"
+              kind="ghost"
+              onPress={() => {
+                change({ primaryGoal: null, secondaryGoal: null, modules: DEFAULT_PREFS.modules });
+                setStep('health');
+              }}
+            />
+          </>
+        ) : null}
+
+        {step === 'health' ? (
+          <>
+            <Title subtitle="A few defaults so taps and questions fit your day. All optional.">Your routine</Title>
+            <Card>
+              <Body style={{ fontWeight: '600' }}>Your health notes & privacy</Body>
+              {HEALTH_PRIVACY.map((t) => (
+                <Small key={t.slice(0, 16)}>{t}</Small>
+              ))}
+            </Card>
+            <SectionTitle>Check-ins</SectionTitle>
+            <Small>A gentle reminder each morning and evening, sent by this phone (no server). You can say no to notifications; check-ins then wait on the Today screen.</Small>
+            <CheckinForm draft={draft} onChange={change} />
+            <SectionTitle>Routine</SectionTitle>
+            <RoutineForm draft={draft} onChange={change} />
+            <SectionTitle>What to track</SectionTitle>
+            <ModuleForm draft={draft} onChange={change} />
+            <Button title="Save and continue" onPress={() => void saveHealth(true)} />
+            <Button title="Skip — use simple defaults" kind="ghost" onPress={() => void saveHealth(false)} />
           </>
         ) : null}
 
@@ -92,9 +154,10 @@ export default function Onboarding() {
                   : 'AI sorting is off. Simple on-device rules will do a basic sort, and anything unclear waits in Unsorted for you. Nothing leaves your phone.'}
               </Body>
               <Body muted>
-                Tip: tap the microphone on your iPhone keyboard to dictate instead of typing. BrainNest will only ask for
-                other permissions (like notifications or calendar) when a feature needs them, and works fine if you say no.
+                Tip: tap the big mic on the Today screen (or the one on your keyboard) to talk instead of typing.
+                BrainNest only asks for a permission when a feature needs it, and works fine if you say no.
               </Body>
+              {notifNote ? <Body muted>{notifNote}</Body> : null}
             </View>
             <Button title="Start journaling" onPress={() => void finish()} />
             <Text style={{ color: p.muted, textAlign: 'center', fontSize: 13 }}>No ads. No analytics. No tracking.</Text>

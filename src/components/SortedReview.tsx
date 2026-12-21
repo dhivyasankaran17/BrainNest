@@ -13,6 +13,7 @@ export const EDIT_KIND: Partial<Record<TableName, string>> = {
   ideas: 'idea',
   events: 'event',
   checklist_items: 'item',
+  health_signals: 'signal',
 };
 
 export function editHref(table: TableName, id: string) {

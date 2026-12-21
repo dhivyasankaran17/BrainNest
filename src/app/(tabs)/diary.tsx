@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { moodColor, moodFace } from '../../components/MoodPicker';
 import { Body, Button, Card, ErrorNote, Row, Screen, SearchField, Small, Title, useLoader } from '../../components/ui';
 import * as repo from '../../db/repo';
@@ -25,7 +25,10 @@ export default function Diary() {
     <Screen>
       <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
         <Title>Diary</Title>
-        <Button title="New entry" kind="secondary" small onPress={() => router.push('/edit/diary/new')} />
+        <Row style={{ flexWrap: 'nowrap' }}>
+          <Button title="Today" kind="ghost" small onPress={() => router.push(`/day/${toLocalDate(new Date())}`)} accessibilityLabel="Open today's day view" />
+          <Button title="New entry" kind="secondary" small onPress={() => router.push('/edit/diary/new')} />
+        </Row>
       </Row>
       <SearchField value={search} onChangeText={setSearch} placeholder="Search your diary" />
       <ErrorNote error={error} />
@@ -39,7 +42,12 @@ export default function Diary() {
       ) : (
         groups.map((g) => (
           <View key={g.day} style={{ gap: space.sm }}>
-            <Small style={{ textTransform: 'uppercase', letterSpacing: 0.6 }}>{formatDay(g.day)}</Small>
+            <Pressable onPress={() => router.push(`/day/${g.day}`)} accessibilityRole="link" accessibilityLabel={`Open ${formatDay(g.day)} with its health timeline`}>
+              <Row style={{ justifyContent: 'space-between' }}>
+                <Small style={{ textTransform: 'uppercase', letterSpacing: 0.6 }}>{formatDay(g.day)}</Small>
+                <Small style={{ color: p.accent }}>Day view ›</Small>
+              </Row>
+            </Pressable>
             {g.items.map((e) => (
               <Card key={e.id} onPress={() => router.push(`/edit/diary/${e.id}`)}>
                 <Row style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}>

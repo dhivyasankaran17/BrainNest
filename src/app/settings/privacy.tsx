@@ -44,6 +44,23 @@ export default function PrivacyScreen() {
           <Button title="AI sorting settings" kind="secondary" small onPress={() => router.push('/settings/ai')} style={{ alignSelf: 'flex-start' }} />
         </Card>
         <Card>
+          <Body style={{ fontWeight: '600' }}>Health notes</Body>
+          <Small>
+            Sleep, water, meals, movement, energy and the rest are stored on this phone like your diary. Taps and
+            check-ins are never sent anywhere. Health details you say in a brain dump are part of the capture text, so
+            they go to Anthropic only when AI sorting is on. Check-in reminders are scheduled by this phone itself — no
+            push server.
+          </Small>
+        </Card>
+        <Card>
+          <Body style={{ fontWeight: '600' }}>Voice</Body>
+          <Small>
+            The in-app mic turns speech into text on this iPhone. If on-device recognition isn’t available for your
+            language, BrainNest tells you and you use the keyboard’s mic instead; it never sends your audio to a speech
+            server.
+          </Small>
+        </Card>
+        <Card>
           <Body style={{ fontWeight: '600' }}>Nothing else</Body>
           <Small>No account, no analytics, no ads, no crash reporting, no tracking SDKs.</Small>
         </Card>

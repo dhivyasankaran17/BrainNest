@@ -1,11 +1,11 @@
 import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { Alert, View } from 'react-native';
-import { Body, Button, Card, Chip, ErrorNote, Row, Screen, SearchField, Small, Title, useLoader } from '../../components/ui';
-import * as repo from '../../db/repo';
-import { formatDay, toLocalDate } from '../../lib/dates';
-import { useApp } from '../../store/appStore';
-import { space } from '../../theme';
+import { Body, Button, Card, Chip, ErrorNote, Row, Screen, SearchField, Small, useLoader } from '../../../components/ui';
+import * as repo from '../../../db/repo';
+import { formatDay, toLocalDate } from '../../../lib/dates';
+import { useApp } from '../../../store/appStore';
+import { space } from '../../../theme';
 
 export default function Ideas() {
   const bump = useApp((s) => s.bump);
@@ -30,9 +30,9 @@ export default function Ideas() {
   };
 
   return (
-    <Screen>
+    <Screen edges={[]}>
       <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
-        <Title>Ideas</Title>
+        <View />
         <Button title="New idea" kind="secondary" small onPress={() => router.push('/edit/idea/new')} />
       </Row>
       <SearchField value={search} onChangeText={setSearch} placeholder="Search ideas and tags" />

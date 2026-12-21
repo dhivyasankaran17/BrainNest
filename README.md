@@ -1,22 +1,22 @@
 # BrainNest
 
-A private, voice-first journal and life organizer. Speak or type one brain dump; BrainNest files it into your diary, tasks, ideas, calendar events, reminders and lists. You never decide where something goes.
+A private, voice-first journal and life organizer. Talk for a minute: BrainNest files your diary, tasks, ideas, events and lists — and quietly notes sleep, water, meals, movement and energy so you can see your own baseline.
 
-**Status: Phase 1 (MVP).** Works in Expo Go on an iPhone.
+**Status: Phase 1 + 1b + 2 (version 0.3.0).**
 
-| Built in Phase 1 | Coming later |
+| Built | Coming later |
 | --- | --- |
-| Onboarding with the privacy mode choice (local-only works; encrypted sync shown as "coming soon") | 1b: in-app mic button (needs a development build) |
-| One capture box on Today. Text, or your keyboard's dictation mic | 2: Calendar tab, phone-calendar sync, reminder notifications, location |
-| AI sorting with Claude (your own key), a "Sorted" review card with Edit and Undo | 3: morning check-in, weekly summary, mood trends, search everywhere, Face ID, export and import, backup setting |
-| Unsorted queue: offline, no key, or low-confidence items wait here | 4: end-to-end encrypted sync (only when you ask for it) |
-| Diary with a 1–10 mood scale, search, typed place label | |
-| Tasks: overdue first, tap to complete, snooze to tomorrow, quick add | |
-| Ideas vault with tags, search, and "Make task" | |
-| Lists tab (Groceries and any list you create): tick, add, clear ticked | |
-| On-device keyword rules as a no-AI fallback | |
+| Onboarding: privacy mode, AI sorting, your own goal, routine, check-ins | 3: Calendar tab and phone-calendar sync, reminder notifications, search everywhere, Face ID, export/import, backup setting, weekly summary with health baseline |
+| Today: one capture box, **in-app mic** (development build), quick taps (water, caffeine, meal, move, quick win), up to three follow-up questions, check-in cards | 4: patterns engine (what tends to go with your better and harder days), one observation a day |
+| AI sorting with Claude (your key) **or** on-device rules: diary, tasks, ideas, events, lists **and health signals**, with a Sorted card (edit/undo each one) | 5 (only when you ask): end-to-end encrypted sync |
+| Morning and evening check-ins (local notifications), optional midday pulse | Apple Health / Health Connect (optional, read-only) |
+| Diary with 1–10 mood, search, place label, and a **day view** with that day's health timeline | |
+| Tasks, Ideas, Lists (Groceries first) | |
+| **Patterns** tab: 7- and 30-day baseline for sleep, mood, energy, water, movement — averages, ranges, best/hardest day, days logged. No scores, no claims | |
 
-Events you dictate are already saved and show on Today under "Coming up". The Calendar tab arrives in Phase 2. Grocery shopping you mention ("I need to buy milk, eggs and spinach") goes to the Groceries list in the Lists tab.
+Tabs: **Today · Diary · Tasks · Patterns · More** (Ideas, Lists, Settings).
+
+No photos anywhere (by design). No analytics, ads or tracking. Wellness journaling, not medical advice.
 
 ---
 
@@ -40,10 +40,12 @@ You need a computer (Mac or Windows) and your iPhone, ideally on the same Wi-Fi.
    npm install
    ```
    ```bash
-   npx expo start
+   npm run go
    ```
 4. A QR code appears in the terminal. Open the iPhone **Camera**, point it at the QR code, and tap the "Open in Expo Go" banner.
-5. If the phone can't connect (different networks, office Wi-Fi), stop the server with Ctrl+C and run `npx expo start --tunnel` instead.
+5. If the phone can't connect (different networks, office Wi-Fi), stop the server with Ctrl+C and run `npx expo start --go --tunnel` instead.
+
+In Expo Go everything works **except the in-app mic button** (it is hidden there; use the mic on your keyboard). Check-in notifications do work in Expo Go.
 
 ### Getting updates
 
@@ -58,11 +60,55 @@ git pull
 npm install
 ```
 ```bash
-npx expo start
+npm run go
 ```
-Then check **Settings → About** on the phone: the version number should match the one in `app.json`. If it doesn't, shake the phone in Expo Go and tap **Reload**.
+Then check **More → Settings → About** on the phone: the version number should match the one in `app.json`. If it doesn't, shake the phone in Expo Go and tap **Reload**.
 
 If Expo Go says the project's SDK version is not supported, update Expo Go from the App Store. This project uses Expo SDK 58.
+
+## The in-app mic: a development build (Phase 1b)
+
+The big mic button uses Apple's speech recognition **on the iPhone itself** (audio is never sent to a speech server). That part is native code that Expo Go doesn't include, so you install your own copy of BrainNest on the phone — a "development build". You do this once (and again only when we add another native feature). After that, everyday code updates still arrive the quick way, with `npm run dev`.
+
+Pick **one** of these two routes.
+
+### Route A — EAS (Expo's cloud builds; no Mac needed)
+Needs a paid **Apple Developer Program** membership (US$99/year), because Apple only lets paid accounts install builds sent from the cloud.
+
+1. Create a free account at **expo.dev** (separate from GitHub).
+2. On your computer, in the BrainNest folder:
+   ```bash
+   npx eas-cli@latest login
+   ```
+   ```bash
+   npx eas-cli@latest device:create
+   ```
+   The second command gives you a link/QR code. Open it on the iPhone and follow the steps to register it.
+3. Turn on **Developer Mode** on the iPhone: Settings → Privacy & Security → Developer Mode → On (the phone restarts).
+4. Start the build. It runs in Expo's cloud and takes about 10–20 minutes. It will ask you to sign in with your Apple ID; say yes to letting it manage certificates.
+   ```bash
+   npx eas-cli@latest build --profile development --platform ios
+   ```
+   If it says the bundle identifier `com.brainnest.app` is taken, change `ios.bundleIdentifier` in `app.json` to something unique like `com.yourname.brainnest` and run it again.
+5. When it finishes, open the link it prints on your iPhone and tap **Install**.
+6. From now on, start the server with:
+   ```bash
+   npm run dev
+   ```
+   and open the **BrainNest** app on your phone (not Expo Go). It finds your computer automatically, or scan the QR code with the iPhone Camera.
+
+### Route B — your Mac with Xcode (free Apple ID is enough)
+1. Install **Xcode** from the Mac App Store and open it once.
+2. Plug the iPhone into the Mac with a cable, unlock it, and tap **Trust**. Turn on Developer Mode (Settings → Privacy & Security → Developer Mode).
+3. In the BrainNest folder:
+   ```bash
+   npx expo run:ios --device
+   ```
+   Pick your iPhone from the list. Xcode builds and installs BrainNest (the first build takes a while). With a free Apple ID the app stops opening after 7 days; just run the command again.
+4. On the iPhone: Settings → General → VPN & Device Management → trust your Apple ID, then open BrainNest.
+
+### Using the mic
+Tap 🎙️ on Today and talk; tap ■ (or **Stop & save**) when you're done. The first time, iOS asks for **Microphone** and **Speech Recognition** — say Allow. If your iPhone can't transcribe your language on-device, BrainNest tells you and you use the keyboard's mic instead. It never falls back to sending audio to a server.
 
 ## Where to paste your Anthropic API key
 
@@ -81,9 +127,24 @@ The key is stored in the iPhone's secure Keychain, on this device only. To remov
 - **AI sorting on:** the text of each capture, plus today's date, time and timezone, is sent to Anthropic using your key. Anthropic states that API inputs and outputs are deleted within 30 days and are not used for training.
 - **On-device rules / Off:** nothing leaves your phone. Rules do a basic keyword sort; with Off, captures wait in Unsorted for you to file.
 - **Phone backups:** on iPhone, this early version may still be included in your iCloud Backup if that is turned on. A "keep BrainNest out of iCloud Backup" setting (on by default) comes in Phase 3, along with export and import. Android device backup is already off.
-- **Sync across devices:** shown in onboarding and Settings but marked "coming soon" until Phase 4.
+- **Health notes:** stored on the phone like the diary. Taps and check-ins never leave it. Health details you *say* in a brain dump are part of the capture text, so they go to Anthropic only when AI sorting is on. Check-in reminders are scheduled by the phone itself (BrainNest has push notifications switched off entirely).
+- **Sync across devices:** shown in onboarding and Settings but marked "coming soon".
 
 No analytics, no ads, no tracking SDKs, no crash reporting.
+
+## Phase 2 test checklist (health)
+
+Start with a clean slate if you like: More → Settings → **Erase all data on this phone**. Then go through onboarding again; at "What do you most want to understand or improve?" pick **Energy**, and keep the check-ins on (allow notifications).
+
+1. **One brain dump → diary + task + health signals.** On Today, tap 🎙️ (or type / use the keyboard mic) and say:
+   *"Slept badly, woke at 6:30, eggs and coffee for breakfast, walked 30 minutes after lunch, feeling tired, call the dentist tomorrow"*
+   The Sorted card should show a **Diary** entry, a **Task** "Call the dentist" due tomorrow, and **Health** lines: Woke up 6:30 AM, Sleep quality 2/5, Coffee 8:00 AM, Breakfast: eggs, coffee, Walk 30 min, Energy 2/5 ("a guess from your words"). Tap **Edit** or **Undo** on any of them.
+2. **Follow-up questions (max three).** Under the Sorted card you get at most three short questions, picked for the Energy goal and the time of day. For that dump: *"Sounds like you slept badly — call it 2 out of 5?"* and *"Sounds like energy was low — call it 2 out of 5?"* (confirming guesses), plus *"How much water so far today?"* if it's after midday. Tap a chip, or **Skip**. A skipped question doesn't come back today, and comes back less often if you keep skipping it.
+3. **One water tap.** Tap 💧 under the capture box: "Added 250 ml water · Undo". Long-press 💧 for a custom amount.
+4. **Morning check-in.** Either wait for the notification at your morning time, or set it two minutes from now in More → Settings → **Health tracking & check-ins** and Save. Tap the notification: it opens the check-in (sleep, rested, mood, energy, body, today's plan, one priority). If yesterday's mood was 4/10 or lower (or marked a big day), it starts with *"Yesterday sounded heavy. How are you feeling this morning?"* You can also open it from the card on Today.
+5. **Day view.** Diary → tap a day's **Day view ›**: entries, then the health timeline in time order.
+6. **Patterns.** The 7/30-day baseline fills in as you log. It shows only averages, ranges and days logged — no scores or claims.
+7. **Without AI.** More → Settings → AI sorting → On-device rules, and repeat step 1: the same signals are found on the phone with nothing sent anywhere.
 
 ## Phase 1 test checklist
 
@@ -111,6 +172,9 @@ npm test
 
 - `src/app/` – screens (expo-router). `(tabs)/` holds Today, Diary, Tasks, Ideas, Settings; `edit/[kind]/[id].tsx` is the shared edit/new screen; `unsorted.tsx` is the queue.
 - `src/db/` – SQLite schema and repository. Every row has a UUID `id`, `updated_at` and a `deleted_at` tombstone, ready for Phase 4 sync. `pending_items` holds low-confidence items awaiting confirmation; `settings` holds non-secret preferences.
+- `src/health/` – health logic, all pure and unit-tested: `metrics.ts` (metrics, modules, goals), `healthRules.ts` (on-device extraction), `gapPrompts.ts` (the max-three follow-ups), `stats.ts` (Patterns baseline), `checkinText.ts`; `checkins.ts` schedules local notifications; `actions.ts` connects them to the screens.
+- `src/lib/speech.ts` – in-app dictation, on-device only; loaded only in a development build.
 - `src/lib/claude.ts` – the only network call (Anthropic Messages API, direct from the phone). The model name is in `src/config.ts`.
 - `src/lib/sortSchema.ts` – the item schema plus a strict validator; `ruleSorter.ts` is the on-device fallback; `sorter.ts` files items and handles undo and the Unsorted queue.
-- Dependencies: Expo SDK 58, expo-router, expo-sqlite, expo-secure-store, zustand. Nothing that collects data.
+- `health_signals` holds every health fact (metric, value, time, source, confidence, confirmed) with UUID, `updated_at` and tombstones; a day view is always computed from it. `health_settings` holds goals, modules, routine, check-in times and skip counts.
+- Dependencies: Expo SDK 58, expo-router, expo-sqlite, expo-secure-store, expo-notifications (local only, remote push disabled), expo-speech-recognition (on-device), expo-dev-client, zustand. Nothing that collects data.

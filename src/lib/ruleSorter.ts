@@ -36,7 +36,13 @@ const LIST_START = String.raw`(?:please\s+)?add\s+[^.!?]+?\s+to\s+(?:the\s+|my\s
 const EVENT_START = String.raw`(?:i\s+have\s+|there's\s+|there\s+is\s+)?(?:an?\s+)?(?:meeting|appointment)\b`;
 // "…and I feel exhausted", "I'm so tired": a feeling, which belongs in the diary.
 const FEELING_START = String.raw`(?:i|we)\s+(?:feel|felt|am\s+feeling|was\s+feeling)\b|(?:i'm|i\s+am|we're)\s+(?:so|really|very|feeling|just|completely|totally)\b`;
-const STARTERS = new RegExp(`\\b(?:${INTENT}|${IDEA_START}|${LIST_START}|${EVENT_START}|${FEELING_START})`, 'gi');
+// A plain instruction to oneself in the middle of a dump: "…feeling tired call the dentist tomorrow".
+const COMMAND_START = String.raw`(?:call|phone|ring|buy|pay|book|email|text|schedule|pick\s+up|drop\s+off|renew|submit|send|order|cancel|return|reply\s+to|follow\s+up|remember\s+to)\b`;
+const STARTERS = new RegExp(`\\b(?:${INTENT}|${IDEA_START}|${LIST_START}|${EVENT_START}|${FEELING_START}|${COMMAND_START})`, 'gi');
+const COMMAND_RE = new RegExp(`^${COMMAND_START}`, 'i');
+const COMMAND_NOT_NEXT = new Set(['as', 'is', 'was', 'are', 'were', 'of', 'and', 'or', 'club', 'shop', 'store', 'list', 'that', 'which', 'went', 'came', 'from', 'about', 'like', 'set', 'series', 'cover', 'fair', 'launch']);
+// Words before a verb-looking word that make it a noun or part of the same thought ("a call", "the email", "I'll call").
+const COMMAND_GLUE = new Set(['a', 'an', 'the', 'my', 'your', 'his', 'her', 'our', 'their', 'this', 'that', 'in', 'of', 'to', 'for', 'on', 'at', 'with', 'by', 'i', 'we', 'you', 'he', 'she', 'they', "i'll", "we'll", "i'd", 'will', 'would', 'could', 'can', 'should', 'must', 'or', 'phone', 'video', 'conference', 'work', 'long', 'quick', 'first', 'last', 'next', 'every', 'gift', 'post']);
 
 const LEADING_FILLER = /^(?:and|but|so|also|plus|then|oh|um|uh|okay|ok|anyway|and then|also,)\s+/i;
 const TRAILING_FILLER = /[\s,;:-]+(?:and|but|so|because|also|then|plus|which)?$/i;
@@ -66,6 +72,12 @@ function splitClauses(sentence: string): string[] {
     if (prev === 'to') continue;
     // "I had a good idea", "a meeting I enjoyed": part of the same sentence.
     if (/^idea/i.test(m[0]) && IDEA_GLUE.has(prev)) continue;
+    if (COMMAND_RE.test(m[0])) {
+      if (COMMAND_GLUE.has(prev)) continue;
+      // "coloring book as a gift", "book club", "order is": a noun, not an instruction.
+      const next = (sentence.slice(idx + m[0].length).trim().toLowerCase().match(/^[\w']+/) ?? [''])[0];
+      if (!next || COMMAND_NOT_NEXT.has(next)) continue;
+    }
     if (/^(?:an?\s+)?(?:meeting|appointment)/i.test(m[0]) && ['a', 'an', 'the', 'my', 'our', 'that', 'this', 'had', 'long', 'good', 'bad'].includes(prev)) continue;
     // Never leave a one-word scrap behind.
     if (words(tidy(before)).length < 2) continue;

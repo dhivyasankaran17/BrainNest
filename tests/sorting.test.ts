@@ -59,9 +59,10 @@ describe('validateItem', () => {
 
 describe('parseSortReply', () => {
   it('reads JSON inside code fences', () => {
-    const items = parseSortReply('```json\n{"items":[{"type":"idea","title":"Coloring book","body":"","confidence":0.9}]}\n```');
+    const { items, signals } = parseSortReply('```json\n{"items":[{"type":"idea","title":"Coloring book","body":"","confidence":0.9}]}\n```');
     assert.equal(items.length, 1);
     assert.equal(items[0]!.type, 'idea');
+    assert.equal(signals.length, 0);
   });
   it('throws on non-JSON', () => {
     assert.throws(() => parseSortReply('sorry, I cannot'));
@@ -134,7 +135,7 @@ describe('sortWithClaude (mocked network)', () => {
       );
     }) as typeof fetch;
 
-    const items = await sortWithClaude('sk-ant-test', 'call the dentist tomorrow', NOW);
+    const { items } = await sortWithClaude('sk-ant-test', 'call the dentist tomorrow', NOW);
     assert.equal(items.length, 1);
     assert.equal(items[0]!.due_date, '2026-12-22');
     assert.equal(sent!.url, 'https://api.anthropic.com/v1/messages');
@@ -166,7 +167,7 @@ describe('sortWithClaude (mocked network)', () => {
       }
       return new Response(JSON.stringify({ content: [{ type: 'text', text: '{"items":[]}' }] }), { status: 200 });
     }) as typeof fetch;
-    const items = await sortWithClaude('k', 'x', NOW);
+    const { items } = await sortWithClaude('k', 'x', NOW);
     assert.equal(items.length, 0);
     assert.equal(bodies.length, 2);
     assert.ok(bodies[0]!.output_config.format);

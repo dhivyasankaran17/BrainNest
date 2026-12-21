@@ -16,10 +16,10 @@ export const SYNC_TEXT =
 
 export const AI_PARAGRAPHS = [
   'AI sorting is what files your brain dump into diary, tasks, ideas, events and lists for you.',
-  'When it is on, the text of each capture (plus today’s date, time and timezone, so “tomorrow” can be worked out) is sent from your phone directly to Anthropic, the company that makes Claude, using your own API key. BrainNest has no server in the middle, and the developer never sees your words.',
+  'When it is on, the text of each capture (plus the date, time and timezone it was said, so “tomorrow” and “after lunch” can be worked out) is sent from your phone directly to Anthropic, the company that makes Claude, using your own API key. That includes any health details you mention in it — sleep, food, symptoms, medication names. BrainNest has no server in the middle, and the developer never sees your words.',
   'Anthropic states that API inputs and outputs are deleted within 30 days and are not used to train their models. Your key is billed by Anthropic for what you use; sorting one capture typically costs a small fraction of a cent.',
   'Your key is stored in this phone’s secure keychain, only on this device.',
-  'When AI sorting is off, nothing leaves your phone: captures wait in Unsorted for you to file by hand, or you can let simple on-device rules do a basic job.',
+  'When AI sorting is off, nothing leaves your phone: captures wait in Unsorted for you to file by hand, or you can let simple on-device rules do a basic job. Health taps and check-ins never leave the phone either way.',
 ];
 
 export function ModeCard({

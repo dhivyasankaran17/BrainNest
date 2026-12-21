@@ -118,4 +118,34 @@ export const MIGRATIONS: string[] = [
     value TEXT NOT NULL
   );
   `,
+  // Phase 2: health signal collection.
+  `
+  CREATE TABLE IF NOT EXISTS health_signals (
+    id TEXT PRIMARY KEY NOT NULL,
+    capture_id TEXT,
+    metric TEXT NOT NULL,
+    value_number REAL,
+    value_text TEXT,
+    unit TEXT,
+    details TEXT NOT NULL DEFAULT '{}',
+    occurred_at TEXT NOT NULL,
+    source TEXT NOT NULL,
+    confidence REAL NOT NULL DEFAULT 1,
+    confirmed INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_health_signals_time ON health_signals(occurred_at);
+  CREATE INDEX IF NOT EXISTS idx_health_signals_metric ON health_signals(metric, occurred_at);
+
+  -- Goals, modules, preferences, check-in times and per-prompt skip counts.
+  -- One row per setting (JSON value) so each can sync on its own later.
+  CREATE TABLE IF NOT EXISTS health_settings (
+    key TEXT PRIMARY KEY NOT NULL,
+    value TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT
+  );
+  `,
 ];

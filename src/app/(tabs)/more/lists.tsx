@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
-import { Body, Button, Card, Divider, ErrorNote, Field, Row, Screen, SectionTitle, Small, Tick, Title, useLoader } from '../../components/ui';
-import * as repo from '../../db/repo';
-import { useApp } from '../../store/appStore';
-import { space, usePalette } from '../../theme';
+import { Body, Button, Card, Divider, ErrorNote, Field, Row, Screen, SectionTitle, Small, Tick, useLoader } from '../../../components/ui';
+import * as repo from '../../../db/repo';
+import { useApp } from '../../../store/appStore';
+import { space, usePalette } from '../../../theme';
 
 function ListCard({ entry, onChanged }: { entry: repo.ChecklistWithItems; onChanged: () => void }) {
   const p = usePalette();
@@ -88,9 +88,9 @@ export default function Lists() {
   };
 
   return (
-    <Screen>
+    <Screen edges={[]}>
       <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
-        <Title>Lists</Title>
+        <View />
         <Button title={creating ? 'Cancel' : 'New list'} kind="secondary" small onPress={() => setCreating(!creating)} />
       </Row>
       {creating ? (

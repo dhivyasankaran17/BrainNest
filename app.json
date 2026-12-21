@@ -3,7 +3,7 @@
     "name": "BrainNest",
     "slug": "brainnest",
     "scheme": "brainnest",
-    "version": "0.2.2",
+    "version": "0.3.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -25,7 +25,25 @@
       },
       "predictiveBackGestureEnabled": false
     },
-    "plugins": ["expo-router", "expo-sqlite", "expo-secure-store"],
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      "expo-secure-store",
+      [
+        "expo-notifications",
+        {
+          "enableRemoteNotifications": false
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "BrainNest uses the microphone only while you are recording with the mic button, to turn what you say into text for your journal.",
+          "speechRecognitionPermission": "BrainNest turns your speech into text on this iPhone. Audio is not sent to a speech server."
+        }
+      ],
+      "expo-dev-client"
+    ],
     "experiments": {
       "typedRoutes": false
     }

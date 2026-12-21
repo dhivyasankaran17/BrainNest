@@ -1,6 +1,9 @@
 // Capture -> sorted records. Every capture is saved raw first (by the caller),
 // so if anything here fails, the words are still safe in Unsorted.
 import * as repo from '../db/repo';
+import { insertSignals } from '../db/healthRepo';
+import { extractHealth } from '../health/healthRules';
+import { describeSignal, type SignalDraft } from '../health/metrics';
 import { AiError, sortWithClaude } from './claude';
 import { formatDateTime, formatDay, toLocalDate } from './dates';
 import { ruleSort } from './ruleSorter';
@@ -12,7 +15,7 @@ export type SortingMode = 'ai' | 'rules' | 'manual';
 export type CreatedRef = {
   table: repo.TableName;
   id: string;
-  type: ItemType;
+  type: ItemType | 'health';
   label: string;
   detail: string | null;
   /** For checklist items: the list, and whether this sort created it. */
@@ -24,7 +27,8 @@ export type SortResult =
   | { status: 'sorted'; created: CreatedRef[]; pendingCount: number }
   | { status: 'waiting'; reason: string };
 
-const TYPE_LABEL: Record<ItemType, string> = {
+const TYPE_LABEL: Record<ItemType | 'health', string> = {
+  health: 'Health',
   diary: 'Diary',
   task: 'Task',
   idea: 'Idea',
@@ -32,7 +36,7 @@ const TYPE_LABEL: Record<ItemType, string> = {
   reminder: 'Reminder',
   checklist_items: 'List',
 };
-export const typeLabel = (t: ItemType) => TYPE_LABEL[t];
+export const typeLabel = (t: ItemType | 'health') => TYPE_LABEL[t];
 
 /** Writes one sorted item to the right table(s). */
 export async function applyItem(captureId: string | null, item: SortedItem, captureCreatedAt?: string): Promise<CreatedRef[]> {
@@ -119,10 +123,18 @@ export async function undoRef(ref: CreatedRef) {
 }
 
 /** Applies sorted items: confident ones are filed, unsure ones wait in Unsorted. */
-async function fileItems(capture: repo.Capture, items: SortedItem[]): Promise<SortResult> {
+async function fileItems(capture: repo.Capture, items: SortedItem[], signals: SignalDraft[]): Promise<SortResult> {
+  // A capture that is only health facts ("drank 2 glasses of water") should not
+  // leave an unsure one-line diary entry waiting for confirmation.
+  const kept = signals.length ? items.filter((i) => !(i.type === 'diary' && i.confidence < CONFIDENCE_THRESHOLD)) : items;
+  if (kept.length === 0 && signals.length === 0) {
+    // Nothing recognisable: leave it in Unsorted for manual filing.
+    await repo.setCaptureError(capture.id, 'Nothing to file was found. Choose where it goes.');
+    return { status: 'waiting', reason: 'Nothing to file was found. It is waiting in Unsorted.' };
+  }
   const created: CreatedRef[] = [];
   let pendingCount = 0;
-  for (const item of items) {
+  for (const item of kept) {
     if (item.confidence < CONFIDENCE_THRESHOLD) {
       await repo.createPending(capture.id, item);
       pendingCount += 1;
@@ -130,31 +142,48 @@ async function fileItems(capture: repo.Capture, items: SortedItem[]): Promise<So
       created.push(...(await applyItem(capture.id, item, capture.created_at)));
     }
   }
-  if (items.length === 0) {
-    // Nothing recognisable: leave it in Unsorted for manual filing.
-    await repo.setCaptureError(capture.id, 'Nothing to file was found. Choose where it goes.');
-    return { status: 'waiting', reason: 'Nothing to file was found. It is waiting in Unsorted.' };
+  // Health signals are recorded quietly; unsure ones are confirmed by a gap prompt.
+  for (const sig of await insertSignals(signals, { capture_id: capture.id, source: 'capture' })) {
+    created.push({
+      table: 'health_signals',
+      id: sig.id,
+      type: 'health',
+      label: describeSignal(sig),
+      detail: sig.confidence < 0.7 ? 'A guess from your words — you can confirm it' : null,
+    });
   }
   await repo.setCaptureSorted(capture.id, true);
   return { status: 'sorted', created, pendingCount };
 }
 
-export type SortOptions = { mode: SortingMode; apiKey: string | null; now?: Date };
+export type SortOptions = {
+  mode: SortingMode;
+  apiKey: string | null;
+  /** Glass and bottle sizes, to turn "2 glasses of water" into ml. */
+  sizes?: { glassMl: number; bottleMl: number };
+};
+
+const DEFAULT_SIZES = { glassMl: 250, bottleMl: 500 };
+
+/** "Tomorrow", "after lunch" etc. are worked out from when the words were said. */
+const saidAt = (c: repo.Capture) => new Date(c.created_at);
 
 export async function sortCapture(capture: repo.Capture, opts: SortOptions): Promise<SortResult> {
   if (opts.mode === 'manual') {
     return { status: 'waiting', reason: 'Saved to Unsorted. AI sorting is off, so file it when you like.' };
   }
+  const sizes = opts.sizes ?? DEFAULT_SIZES;
   if (opts.mode === 'rules') {
-    return fileItems(capture, ruleSort(capture.raw_text, opts.now));
+    const at = saidAt(capture);
+    return fileItems(capture, ruleSort(capture.raw_text, at), extractHealth(capture.raw_text, at, sizes));
   }
   if (!opts.apiKey) {
     await repo.setCaptureError(capture.id, 'No Anthropic API key yet.');
     return { status: 'waiting', reason: 'Saved to Unsorted. Add your Anthropic API key in Settings to sort it.' };
   }
   try {
-    const items = await sortWithClaude(opts.apiKey, capture.raw_text, opts.now);
-    return await fileItems(capture, items);
+    const reply = await sortWithClaude(opts.apiKey, capture.raw_text, saidAt(capture), sizes);
+    return await fileItems(capture, reply.items, reply.signals);
   } catch (e) {
     const msg = e instanceof AiError ? e.message : `Something went wrong (${(e as Error)?.message ?? e}).`;
     await repo.setCaptureError(capture.id, msg);
@@ -178,8 +207,8 @@ export async function drainUnsorted(opts: SortOptions): Promise<number> {
       // Captures the AI already looked at and found nothing in need a person.
       if (c.last_error?.startsWith('Nothing to file')) continue;
       try {
-        const items = await sortWithClaude(opts.apiKey, c.raw_text, opts.now);
-        const r = await fileItems(c, items);
+        const reply = await sortWithClaude(opts.apiKey, c.raw_text, saidAt(c), opts.sizes ?? DEFAULT_SIZES);
+        const r = await fileItems(c, reply.items, reply.signals);
         if (r.status === 'sorted') done += 1;
       } catch (e) {
         await repo.setCaptureError(c.id, e instanceof Error ? e.message : String(e));

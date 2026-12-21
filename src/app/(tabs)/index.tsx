@@ -1,13 +1,17 @@
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { Keyboard, Text, TextInput, View } from 'react-native';
+import { Keyboard, Pressable, Text, TextInput, View } from 'react-native';
 import { moodFace, moodWord } from '../../components/MoodPicker';
+import { CheckinCards, GapPromptsCard, QuickTaps } from '../../components/HealthToday';
 import { SortedReview } from '../../components/SortedReview';
 import { Body, Button, Card, ErrorNote, Row, Screen, SectionTitle, Small, Tick, Title, useLoader } from '../../components/ui';
 import * as repo from '../../db/repo';
 import { addDays, formatDateTime, formatDay, formatTime, toLocalDate } from '../../lib/dates';
 import { getApiKey } from '../../lib/secrets';
 import { sortCapture } from '../../lib/sorter';
+import { useDictation } from '../../lib/speech';
+import { refreshPrompts } from '../../health/actions';
+import { rescheduleCheckins } from '../../health/checkins';
 import { useApp } from '../../store/appStore';
 import { radius, space, type, usePalette } from '../../theme';
 
@@ -64,6 +68,17 @@ export default function Today() {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const [usedMic, setUsedMic] = useState(false);
+  const health = useApp((s) => s.health);
+  const dictation = useDictation(setText);
+
+  const toggleMic = () => {
+    if (dictation.listening) dictation.stop();
+    else {
+      setUsedMic(true);
+      void dictation.start(text);
+    }
+  };
 
   const save = async () => {
     const raw = text.trim();
@@ -71,16 +86,25 @@ export default function Today() {
     setBusy(true);
     setNote(null);
     Keyboard.dismiss();
+    if (dictation.listening) dictation.stop();
     try {
       // 1. Save the raw words first so nothing is ever lost.
-      const capture = await repo.createCapture(raw, 'text');
+      const capture = await repo.createCapture(raw, usedMic ? 'voice' : 'text');
       setText('');
+      setUsedMic(false);
       bump();
       // 2. Then sort (or leave it waiting in Unsorted).
       const apiKey = settings.sortingMode === 'ai' ? await getApiKey().catch(() => null) : null;
-      const result = await sortCapture(capture, { mode: settings.sortingMode, apiKey });
+      const result = await sortCapture(capture, {
+        mode: settings.sortingMode,
+        apiKey,
+        sizes: { glassMl: health.glassMl, bottleMl: health.bottleMl },
+      });
       if (result.status === 'sorted') {
         setReview({ captureId: capture.id, refs: result.created, undone: [], pendingCount: result.pendingCount });
+        // At most three follow-ups, then refresh tomorrow's check-in text.
+        await refreshPrompts();
+        void rescheduleCheckins();
       } else {
         setReview(null);
         setNote(result.reason);
@@ -103,7 +127,9 @@ export default function Today() {
   const captureHint =
     settings.sortingMode === 'ai' && !hasApiKey
       ? 'Add your Anthropic key in Settings to sort automatically. Until then captures wait in Unsorted.'
-      : 'Tip: tap the mic on your keyboard to speak instead of typing.';
+      : dictation.available
+        ? 'Tap the mic and talk. Your voice is turned into text on this iPhone.'
+        : 'Tip: tap the mic on your keyboard to speak instead of typing.';
 
   return (
     <Screen>
@@ -122,17 +148,42 @@ export default function Today() {
           accessibilityLabel="Brain dump"
         />
         <Small>{captureHint}</Small>
-        <Button
-          title={busy ? 'Sorting…' : 'Save'}
-          onPress={() => void save()}
-          busy={busy}
-          disabled={!text.trim()}
-          style={{ paddingVertical: 16, borderRadius: radius.lg }}
-        />
+        {dictation.message ? <Small style={{ color: p.danger }}>{dictation.message}</Small> : null}
+        <Row style={{ flexWrap: 'nowrap' }}>
+          {dictation.available ? (
+            <Pressable
+              onPress={toggleMic}
+              accessibilityRole="button"
+              accessibilityLabel={dictation.listening ? 'Stop dictation' : 'Start dictation'}
+              style={({ pressed }) => ({
+                width: 64,
+                height: 64,
+                borderRadius: 32,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: dictation.listening ? p.danger : p.accentSoft,
+                opacity: pressed ? 0.8 : 1,
+              })}
+            >
+              <Text style={{ fontSize: 26 }}>{dictation.listening ? '■' : '🎙️'}</Text>
+            </Pressable>
+          ) : null}
+          <Button
+            title={busy ? 'Sorting…' : dictation.listening ? 'Stop & save' : 'Save'}
+            onPress={() => void save()}
+            busy={busy}
+            disabled={!text.trim()}
+            style={{ paddingVertical: 16, borderRadius: radius.lg, flex: 1 }}
+          />
+        </Row>
+        {dictation.listening ? <Small>Listening… tap ■ when you’re done.</Small> : null}
       </Card>
+      <QuickTaps />
 
       {note ? <Body muted>{note}</Body> : null}
       <SortedReview />
+      <GapPromptsCard />
+      <CheckinCards />
       <ErrorNote error={error} />
 
       {data.unsortedCount > 0 ? (
