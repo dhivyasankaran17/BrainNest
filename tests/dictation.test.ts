@@ -41,7 +41,7 @@ describe('dictation without full stops', () => {
       const items = ruleSort(text, NOW);
       const tasks = items.filter((i) => i.type === 'task');
       assert.equal(tasks.length, 1, JSON.stringify(items, null, 1));
-      assert.match(tasks[0]!.title, /^Check that/);
+      assert.equal(tasks[0]!.title, 'Check the scheduled email');
       assert.equal(tasks[0]!.due_date, '2026-12-22');
       // The task keeps what "that" refers to.
       assert.match(tasks[0]!.body, /scheduled it/);
@@ -120,6 +120,29 @@ describe('shopping goes to the Groceries list', () => {
   it('shopping mixed into a brain dump', () => {
     const items = ruleSort("I'm so tired today I need to buy milk eggs and spinach and I have to call the plumber tomorrow", NOW);
     assert.deepEqual(types(items), ['checklist_items', 'diary', 'task']);
+  });
+});
+
+describe('mood is not overstated', () => {
+  it('a hard, tiring day is low but not the very bottom', () => {
+    const d = ruleSort("I'm so overwhelmed today the kids fought all morning I feel exhausted I feel guilty", NOW).find((i) => i.type === 'diary')!;
+    assert.equal(d.mood, 2);
+    assert.equal(d.emotional, true);
+  });
+  it('words of despair can reach 1', () => {
+    assert.equal(readFeelings("I feel hopeless and so exhausted, I can't cope").mood, 1);
+  });
+});
+
+describe('task titles that point back', () => {
+  it('names what "it" refers to', () => {
+    const t = ruleSort('I sent the invoice to the client and I need to follow up on it next week', NOW).find((i) => i.type === 'task')!;
+    assert.equal(t.title, 'Follow up on the sent invoice');
+    assert.equal(t.due_date, '2026-12-28');
+  });
+  it('leaves the title alone when there is nothing to point to', () => {
+    const t = ruleSort('I need to check that', NOW).find((i) => i.type === 'task')!;
+    assert.equal(t.title, 'Check that');
   });
 });
 

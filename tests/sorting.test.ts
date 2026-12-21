@@ -16,6 +16,9 @@ describe('dates', () => {
     assert.equal(findDateInText('in two weeks', NOW)?.date, '2027-01-04');
     assert.equal(findDateInText('on the 5th', NOW)?.date, '2027-01-05');
     assert.equal(findDateInText('Monday', NOW)?.date, '2026-12-28'); // said on a Monday -> next week
+    assert.equal(findDateInText('next week', NOW)?.date, '2026-12-28');
+    assert.equal(findDateInText('this weekend', NOW)?.date, '2026-12-26');
+    assert.equal(findDateInText('next month', NOW)?.date, '2027-01-21');
     assert.equal(findDateInText('nothing here', NOW), null);
   });
 

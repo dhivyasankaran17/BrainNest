@@ -114,6 +114,7 @@ const POS_WORDS = [
 const toRe = (list: string[]) =>
   new RegExp(`\\b(?:${[...list].sort((a, b) => b.length - a.length).map(escapeRe).join('|')})\\b`, 'gi');
 const NEG_RE = toRe(NEG_WORDS);
+const SEVERE_RE = /\b(?:hopeless|helpless|depressed|heartbroken|miserable|can't cope|cannot cope|can't go on|worthless|devastated|breaking down)\b/i;
 const POS_RE = toRe(POS_WORDS);
 const INTENSIFIER = /\b(?:so|very|really|extremely|super|completely|totally|incredibly|too|truly|deeply|absolutely)$/;
 const NEGATION = /\b(?:not|never|no|hardly|barely)\b|n't\b|\bdont\b|\bdidnt\b|\bwasnt\b|\bisnt\b/;
@@ -145,7 +146,9 @@ export function readFeelings(text: string): { mood: number | null; emotional: bo
 
   if (neg === 0 && pos === 0) return { mood: null, emotional: false };
   if (neg > 0 && pos === 0) {
-    return { mood: Math.max(1, 4 - (neg - 1) - intense), emotional: true };
+    // A hard day reads as 2-4. Only words of real despair go down to 1.
+    const floor = SEVERE_RE.test(lower) ? 1 : 2;
+    return { mood: Math.max(floor, 4 - (neg - 1) - intense), emotional: true };
   }
   if (pos > 0 && neg === 0) {
     const mood = Math.min(10, 7 + (pos - 1) + intense);
@@ -244,6 +247,24 @@ const PAST_RE = /\b(?:had|was|were|went|attended|did|finished|got\s+back)\b/i;
 const REGRET_RE = /\bshould(?:\s+have|'ve|\s+'ve)\b/i;
 const IMPERATIVE_BUY_RE = /^(?:please\s+)?(?:buy|get|grab|pick\s+up|order)\b/i;
 const PRONOUN_RE = /\b(?:that|it|this|them|those)\b/i;
+
+const NOT_NOUNS = new Set(['lot', 'bit', 'few', 'little', 'day', 'morning', 'evening', 'night', 'week', 'time', 'while', 'moment']);
+const DONE_TO_IT = /\b(scheduled|sent|ordered|booked|submitted|posted|uploaded|shared|drafted|prepared|printed|signed|paid|filed|wrote|written)\b/gi;
+
+/**
+ * "Check that" after "I set up an email and scheduled it" becomes
+ * "Check the scheduled email", so the task makes sense on its own later.
+ */
+function resolveReference(title: string, prev: string): string {
+  const nouns = [...prev.matchAll(/\b(?:a|an|the|my|our|this|that|his|her|their)\s+([a-z][a-z-]+)/gi)]
+    .map((m) => m[1]!.toLowerCase())
+    .filter((n) => !NOT_NOUNS.has(n));
+  const noun = nouns[0];
+  if (!noun) return title;
+  const done = [...prev.matchAll(DONE_TO_IT)].map((m) => m[1]!.toLowerCase());
+  const adjective = done.length ? done[done.length - 1]!.replace(/^wrote$/, 'written') + ' ' : '';
+  return title.replace(/\b(?:that|it|this)\b/i, `the ${adjective}${noun}`);
+}
 
 export function ruleSort(text: string, now: Date = new Date()): SortedItem[] {
   const items: SortedItem[] = [];
@@ -349,6 +370,7 @@ export function ruleSort(text: string, now: Date = new Date()): SortedItem[] {
       title = cleanTitle(title);
       // "Check that tomorrow": keep what "that" refers to, so the task makes sense later.
       const needsContext = prevClause != null && PRONOUN_RE.test(title);
+      if (needsContext) title = resolveReference(title, prevClause!);
       items.push({
         ...blank('task'),
         title: title || cleanTitle(clause),

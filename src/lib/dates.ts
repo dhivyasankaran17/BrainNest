@@ -92,6 +92,16 @@ export function findDateInText(text: string, now: Date): { date: string; match: 
   m = t.match(/\b(today|tonight|this evening|this morning)\b/);
   if (m) return { date: toLocalDate(today), match: m[0] };
 
+  m = t.match(/\b(next week)\b/);
+  if (m) return { date: toLocalDate(addDays(today, 7)), match: m[0] };
+  m = t.match(/\b(next month)\b/);
+  if (m) return { date: toLocalDate(new Date(today.getFullYear(), today.getMonth() + 1, today.getDate())), match: m[0] };
+  m = t.match(/\b(this weekend|at the weekend|on the weekend|over the weekend)\b/);
+  if (m) {
+    const toSat = (6 - today.getDay() + 7) % 7;
+    return { date: toLocalDate(addDays(today, toSat)), match: m[0] };
+  }
+
   m = t.match(/\bin (a|one|two|three|four|five|six|\d+) (day|days|week|weeks)\b/);
   if (m) {
     const words: Record<string, number> = { a: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
