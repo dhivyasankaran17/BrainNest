@@ -31,6 +31,8 @@ Item types:
 - checklist_items: things to add to a named list. Put the list name in "list_name" (use "Groceries" for grocery/shopping-for-food lists) and each thing as its own string in "checklist_items" (e.g. ["Milk", "Eggs", "Spinach"]). Do not create a task for these.
 
 Rules:
+- The text is often voice dictation: full stops may be missing or in the wrong place, and words may run together. Split by meaning, not by punctuation.
+- Only something the person still intends to do is a task. Things they say they already did ("I set up an email and scheduled it for 10am") are context: put them in the diary item, not in a task. If a task refers back to it ("I have to check that tomorrow"), write a self-contained title such as "Check the scheduled email went out".
 - One dump can produce several items. Do not invent anything that was not said.
 - Titles are short (2-8 words). "body" uses their own words.
 - Resolve relative dates ("tomorrow", "next Friday", "in two weeks", "on the 5th") against the current local date/time given. "Next <weekday>" means the nearest upcoming one.
