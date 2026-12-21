@@ -134,6 +134,8 @@ No analytics, no ads, no tracking SDKs, no crash reporting.
 
 ## Phase 2 test checklist (health)
 
+The full list for 1b + 2 is in **TESTING.md**. The short version:
+
 Start with a clean slate if you like: More → Settings → **Erase all data on this phone**. Then go through onboarding again; at "What do you most want to understand or improve?" pick **Energy**, and keep the check-ins on (allow notifications).
 
 1. **One brain dump → diary + task + health signals.** On Today, tap 🎙️ (or type / use the keyboard mic) and say:

@@ -3,6 +3,7 @@ import * as repo from '../db/repo';
 import { confirmSignal, insertSignals, signalsForDay } from '../db/healthRepo';
 import { toLocalDate } from '../lib/dates';
 import { useApp } from '../store/appStore';
+import { rescheduleCheckins } from './checkins';
 import { answerToDraft, gapPrompts, recordAnswer, recordSkip, type Chip, type GapPrompt } from './gapPrompts';
 import type { SignalDraft } from './metrics';
 
@@ -44,6 +45,7 @@ export async function answerPrompt(prompt: GapPrompt, chip: Chip) {
   if (health.skipCounts[prompt.key]) await updateHealth(recordAnswer(health, prompt.key));
   setPrompts(prompts.filter((p) => p.key !== prompt.key));
   bump();
+  if (health.middayOn) void rescheduleCheckins();
 }
 
 export async function skipPrompt(prompt: GapPrompt) {
@@ -59,5 +61,7 @@ export async function logSignal(draft: Omit<SignalDraft, 'confidence' | 'occurre
     { source: 'tap' },
   );
   useApp.getState().bump();
+  // The midday pulse is only for days with nothing logged: drop it now.
+  if (useApp.getState().health.middayOn) void rescheduleCheckins();
   return sig!;
 }
